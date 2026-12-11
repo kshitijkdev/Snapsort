@@ -1,6 +1,6 @@
 # Smart Screenshot Gallery — phased project plan
 
-Status: planning complete; Category Ledger selected with search and contact-sheet browsing. P1.1 environment inventory complete. P1.2 has a minimal scaffold. Debug APK build verified; emulator launch pending. See HANDOVER.md for evidence.
+Status: planning complete; Category Ledger selected with search and contact-sheet browsing. P1.1 environment inventory complete. P1.2 complete (built and launched on emulator). See HANDOVER.md for evidence.
 
 ## Product agreement
 
@@ -19,7 +19,7 @@ Automatic means no manual import for each screenshot after full access is enable
 ## Phase 1 — Environment and background feasibility
 
 - P1.1: Inspect available JDK, SDK, Gradle and emulator support; verify current official Android documentation; pin compatible versions. Record exact commands and limitations.
-- P1.2: Create a minimal Android project and prove it builds and launches.
+- P1.2 (done): Create a minimal Android project and prove it builds and launches.
 - P1.3: Prototype MediaStore discovery and screenshot identification using metadata heuristics; handle device-dependent naming and avoid treating every image as a screenshot.
 - P1.4: Compare media-change-triggered jobs and a live ContentObserver; add a catch-up scan. Do not treat the activity screenshot-detection API as a global listener. Do not assume a permanent foreground service is allowed.
 - P1.5: Measure detection latency with app foregrounded, backgrounded and process recreated; document force-stop and battery restrictions separately.
