@@ -1,6 +1,6 @@
 # Smart Screenshot Gallery — phased project plan
 
-Status: planning complete; UI concept selection pending. P1.1 environment inventory complete. P1.2 has a minimal scaffold. APK build is blocked on dependency resolution. See HANDOVER.md for evidence.
+Status: planning complete; Category Ledger selected with search and contact-sheet browsing. P1.1 environment inventory complete. P1.2 has a minimal scaffold. APK build is blocked on dependency resolution. See HANDOVER.md for evidence.
 
 ## Product agreement
 
@@ -10,9 +10,9 @@ Automatic means no manual import for each screenshot after full access is enable
 
 ## Phase 0 — UI concepts and scope selection
 
-- P0.1: Generate phone and tablet concepts using STITCH_PROMPT.md.
-- P0.2: User selects a concept and any changes; record screenshots/export locations and accepted design decisions.
-- P0.3: Translate selected concept into screen inventory, navigation and reusable components.
+- P0.1 (export reviewed; device-specific visual validation pending): Generate phone and tablet concepts using STITCH_PROMPT.md.
+- P0.2 (done; delegated selection recorded in docs/ANDROID_UI.md): User selects a concept and any changes; record screenshots/export locations and accepted design decisions.
+- P0.3 (done; screen and component specification in docs/ANDROID_UI.md): Translate selected concept into screen inventory, navigation and reusable components.
 - Exit: approved direction with loading, empty, denied-access and uncertain-classification states specified.
 - Gate: wait for user selection before implementing the app UI. Current task is planning, not authorisation to build every phase now.
 
@@ -77,3 +77,4 @@ Each Pn.n task needs implementation/deliverable, appropriate verification, updat
 - https://developers.google.com/ml-kit/vision/text-recognition/v2/android
 
 These are investigation entry points, not proof that the proposed implementation has been tested.
+
