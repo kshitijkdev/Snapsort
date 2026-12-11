@@ -1,6 +1,6 @@
 # Smart Screenshot Gallery — phased project plan
 
-Status: planning complete; Category Ledger selected with search and contact-sheet browsing. P1.1 environment inventory complete. P1.2 has a minimal scaffold. APK build is blocked on dependency resolution. See HANDOVER.md for evidence.
+Status: planning complete; Category Ledger selected with search and contact-sheet browsing. P1.1 environment inventory complete. P1.2 has a minimal scaffold. Debug APK build verified; emulator launch pending. See HANDOVER.md for evidence.
 
 ## Product agreement
 
@@ -77,4 +77,5 @@ Each Pn.n task needs implementation/deliverable, appropriate verification, updat
 - https://developers.google.com/ml-kit/vision/text-recognition/v2/android
 
 These are investigation entry points, not proof that the proposed implementation has been tested.
+
 
