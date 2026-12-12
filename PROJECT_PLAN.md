@@ -52,3 +52,5 @@ Automatic means no manual import for each screenshot after full access is enable
 Appearance preference implemented; debug build verified. See docs/handovers/UI-theme-20261212-130802.md.
 UI and Food classification fixes built and unit tested. See docs/handovers/UI-classification-20261212-132128.md.
 Review swipe controls implemented. Verification recorded in docs/handovers/UI-review-swipe-20261212-133814.md.
+
+Category Ledger UI implemented and built. See docs/handovers/UI-desk-20261213-001900.md. All ten unit tests passed. Device visual checks pending.
