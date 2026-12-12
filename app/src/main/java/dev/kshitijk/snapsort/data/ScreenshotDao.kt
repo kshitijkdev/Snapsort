@@ -45,10 +45,16 @@ interface ScreenshotDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     fun insertScreenshot(screenshot: ScreenshotEntity): Long
 
+    @Query("SELECT * FROM screenshots WHERE classifierVersion < :version AND isManualOverride = 0 AND processingState IN ('COMPLETED','NEEDS_REVIEW') AND ocrText != '' LIMIT 64")
+    fun outdated(version: Int): List<ScreenshotEntity>
+
+    @Query("UPDATE screenshots SET category=:category, tags=:tags, processingState=:state, classifierVersion=:version WHERE id=:id AND isManualOverride=0 AND classifierVersion < :version AND processingState IN ('COMPLETED','NEEDS_REVIEW')")
+    fun refreshClassification(id: Long, category: String, tags: String, state: String, version: Int)
+
     @Update
     fun updateScreenshot(screenshot: ScreenshotEntity): Int
 
-    @Query("UPDATE screenshots SET category = :category, isManualOverride = 1 WHERE id = :id")
+    @Query("UPDATE screenshots SET category = :category, isManualOverride = 1, processingState = CASE WHEN processingState = 'NEEDS_REVIEW' THEN 'COMPLETED' ELSE processingState END WHERE id = :id")
     fun updateCategoryManual(id: Long, category: String): Int
 
     @Query("UPDATE screenshots SET processingState = :state WHERE id = :id")

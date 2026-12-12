@@ -1,5 +1,10 @@
 package dev.kshitijk.snapsort.ui.screens
 
+import dev.kshitijk.snapsort.ui.theme.Appearance
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.RadioButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,6 +46,8 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun SettingsScreen(
+    appearance: Appearance,
+    onAppearanceChange: (Appearance) -> Unit,
     permissionGranted: Boolean,
     totalCount: Int,
     onBackClick: () -> Unit,
@@ -77,6 +84,22 @@ fun SettingsScreen(
             }
 
             Column(modifier = Modifier.padding(16.dp)) {
+                Text("Appearance", style = MaterialTheme.typography.titleMedium)
+                Column(Modifier.selectableGroup()) {
+                    Appearance.entries.forEach { option ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .selectable(option == appearance, role = Role.RadioButton) { onAppearanceChange(option) }
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = option == appearance, onClick = null)
+                            Spacer(Modifier.width(12.dp))
+                            Text(if (option == Appearance.System) "Follow device theme" else option.name)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(24.dp))
                 Text(
                     text = "Automatic Organisation",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)

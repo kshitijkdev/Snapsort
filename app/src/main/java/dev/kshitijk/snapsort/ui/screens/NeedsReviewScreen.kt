@@ -28,7 +28,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -84,8 +92,16 @@ fun NeedsReviewScreen(
                     )
                 }
             } else {
-                var currentIndex by remember { mutableIntStateOf(0) }
-                val currentItem = items.getOrNull(currentIndex) ?: items.first()
+                var handled by rememberSaveable { mutableStateOf(longArrayOf()) }
+                val remaining = items.filter { it.id !in handled }
+                val currentItem = remaining.firstOrNull() ?: return@Column
+                var drag by remember(currentItem.id) { mutableFloatStateOf(0f) }
+                fun advance(confirm: Boolean) {
+                    if (currentItem.id in handled) return
+                    handled += currentItem.id
+                    if (confirm) onConfirmCategory(currentItem.id, currentItem.category)
+                    if (remaining.size == 1) onBackClick()
+                }
 
                 Column(
                     modifier = Modifier
@@ -96,7 +112,30 @@ fun NeedsReviewScreen(
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f),
+                            .weight(1f)
+                            .semantics {
+                                customActions = listOf(
+                                    CustomAccessibilityAction("Skip for now") { advance(false); true },
+                                    CustomAccessibilityAction("Confirm suggested category") { advance(true); true }
+                                )
+                            }
+                            .pointerInput(currentItem.id, remaining.size) {
+                                val threshold = minOf(size.width * 0.28f, 96.dp.toPx())
+                                detectHorizontalDragGestures(
+                                    onDragStart = { drag = 0f },
+                                    onDragCancel = { drag = 0f },
+                                    onDragEnd = {
+                                        val distance = drag
+                                        drag = 0f
+                                        if (distance >= threshold) advance(true)
+                                        else if (distance <= -threshold) advance(false)
+                                    }
+                                ) { change, delta ->
+                                    change.consume()
+                                    drag += delta
+                                }
+                            }
+                            .graphicsLayer { translationX = drag * 0.45f },
                         shape = RoundedCornerShape(12.dp),
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainer
@@ -135,38 +174,13 @@ fun NeedsReviewScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = {
-                                if (currentIndex + 1 < items.size) {
-                                    currentIndex++
-                                } else {
-                                    onBackClick()
-                                }
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Skip")
-                        }
-
-                        Button(
-                            onClick = {
-                                onConfirmCategory(currentItem.id, currentItem.category)
-                                if (currentIndex + 1 < items.size) {
-                                    currentIndex++
-                                } else {
-                                    onBackClick()
-                                }
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(imageVector = Icons.Default.Check, contentDescription = null)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Confirm")
-                        }
+                    Text(
+                        text = "Swipe left to skip  ·  Swipe right to confirm",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    TextButton(onClick = { onChooseOther(currentItem) }) {
+                        Text("Change category")
                     }
                 }
             }

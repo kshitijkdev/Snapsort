@@ -9,11 +9,11 @@ val LightPrimary = Color(0xFFB83612)
 val LightSecondary = Color(0xFF8C7A6B)
 val LightContainer = Color(0xFFE9E4DA)
 
-val DarkSurface = Color(0xFF191815)
-val DarkOnSurface = Color(0xFFEDE9DF)
-val DarkPrimary = Color(0xFFF06E47)
-val DarkSecondary = Color(0xFFA69585)
-val DarkContainer = Color(0xFF2B2823)
+val DarkSurface = Color(0xFF10151C)
+val DarkOnSurface = Color(0xFFECF1F7)
+val DarkPrimary = Color(0xFF8ABEFF)
+val DarkSecondary = Color(0xFFB5C2D2)
+val DarkContainer = Color(0xFF202833)
 
 // Category Colors
 val MedicalColor = Color(0xFF2A9D8F)

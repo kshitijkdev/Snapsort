@@ -49,3 +49,6 @@ Automatic means no manual import for each screenshot after full access is enable
 - P6.1 (done): Installable debug APK at app/build/outputs/apk/debug/app-debug.apk.
 - P6.2 (done): Clean build and unit tests verified.
 - P6.3 (done): Complete README and HANDOVER.md updated.
+Appearance preference implemented; debug build verified. See docs/handovers/UI-theme-20261212-130802.md.
+UI and Food classification fixes built and unit tested. See docs/handovers/UI-classification-20261212-132128.md.
+Review swipe controls implemented. Verification recorded in docs/handovers/UI-review-swipe-20261212-133814.md.

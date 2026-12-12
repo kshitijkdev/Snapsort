@@ -50,6 +50,15 @@ class ScreenshotRepository(
     }
 
     suspend fun processPending() = withContext(Dispatchers.IO) {
+        while (true) {
+            val batch = dao.outdated(ScreenshotClassifier.VERSION)
+            if (batch.isEmpty()) break
+            for (item in batch) {
+                val result = ScreenshotClassifier.classifyText(item.ocrText)
+                dao.refreshClassification(item.id, result.category, result.tags.joinToString(","),
+                    result.processingState, ScreenshotClassifier.VERSION)
+            }
+        }
         val pendingFlow = dao.getScreenshotsByProcessingState(ProcessingState.PENDING)
         val pendingList = pendingFlow.firstOrNull() ?: emptyList()
 
@@ -62,6 +71,7 @@ class ScreenshotRepository(
                 tags = result.tags.joinToString(","),
                 ocrText = result.extractedText,
                 processingState = if (item.isManualOverride) ProcessingState.COMPLETED else result.processingState,
+                classifierVersion = ScreenshotClassifier.VERSION,
                 dateProcessed = System.currentTimeMillis()
             )
             dao.updateScreenshot(updated)

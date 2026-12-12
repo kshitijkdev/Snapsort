@@ -464,7 +464,19 @@ fun getCategoryIcon(category: String): ImageVector {
     }
 }
 
+@Composable
 fun getCategoryColor(category: String): Color {
+    if (MaterialTheme.colorScheme.surface == dev.kshitijk.snapsort.ui.theme.DarkSurface) {
+        return when (category) {
+            Categories.MEDICAL -> Color(0xFF83DACE)
+            Categories.SHOPPING -> Color(0xFFFFAFA0)
+            Categories.FOOD -> Color(0xFFFFCA88)
+            Categories.EDUCATION -> Color(0xFFADC7FF)
+            Categories.FINANCE -> Color(0xFF94DEAC)
+            Categories.TRAVEL -> Color(0xFF91CBFF)
+            else -> Color(0xFFC2CBD6)
+        }
+    }
     return when (category) {
         Categories.MEDICAL -> MedicalColor
         Categories.SHOPPING -> ShoppingColor

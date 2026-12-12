@@ -20,6 +20,8 @@ data class ClassificationResult(
 
 object ScreenshotClassifier {
 
+    const val VERSION = 2
+
     private val recognizer by lazy {
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     }
@@ -106,17 +108,25 @@ object ScreenshotClassifier {
             return keywords.count { lowerText.contains(it) }
         }
 
+        val words = lowerText.replace(Regex("""[^\p{L}\p{N}]+"""), " ").trim()
+        fun has(phrase: String) = " $words ".contains(" $phrase ")
+        val foodHits = foodKeywords.count(::has)
+        val usageSummary = has("screen time") || has("most used app categories")
+        val rideSearch = has("searching cab drivers") || has("ride confirmation")
+        val groceryShop = has("groceries") || has("grocery") ||
+            (listOf("biscuits", "cereals", "juices", "grooming").count(::has) >= 2 &&
+                (has("off") || has("see all")))
         val scores = mapOf(
             Categories.MEDICAL to score(medicalKeywords),
             Categories.FINANCE to score(financeKeywords),
-            Categories.SHOPPING to score(shoppingKeywords),
-            Categories.FOOD to score(foodKeywords),
+            Categories.SHOPPING to score(shoppingKeywords) + (if (groceryShop) 4 else 0),
+            Categories.FOOD to (if (foodHits >= 2 || has("recipe") || has("ingredients")) foodHits else 0),
             Categories.EDUCATION to score(educationKeywords),
-            Categories.TRAVEL to score(travelKeywords)
+            Categories.TRAVEL to score(travelKeywords) + (if (rideSearch) 5 else 0)
         )
 
         val maxEntry = scores.maxByOrNull { it.value }
-        val topCategory = if (maxEntry != null && maxEntry.value > 0) maxEntry.key else Categories.OTHER
+        val topCategory = if (!usageSummary && maxEntry != null && maxEntry.value > 0) maxEntry.key else Categories.OTHER
         val topScore = maxEntry?.value ?: 0
 
         val tags = mutableListOf<String>()

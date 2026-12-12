@@ -9,6 +9,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import dev.kshitijk.snapsort.ui.theme.Appearance
+import androidx.compose.foundation.background
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -57,7 +65,16 @@ class MainActivity : ComponentActivity() {
         checkAndRequestPermissions()
 
         setContent {
-            SnapSortTheme {
+            val prefs = remember { getSharedPreferences("appearance", MODE_PRIVATE) }
+            var appearance by remember {
+                mutableStateOf(Appearance.entries.find { it.name == prefs.getString("theme", null) } ?: Appearance.System)
+            }
+            val dark = when (appearance) {
+                Appearance.System -> isSystemInDarkTheme()
+                Appearance.Light -> false
+                Appearance.Dark -> true
+            }
+            SnapSortTheme(darkTheme = dark) {
                 val scope = rememberCoroutineScope()
                 DisposableEffect(Unit) {
                     val observer = MediaStoreObserver(
@@ -75,10 +92,17 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                MainAppContent(
-                    viewModel = viewModel,
-                    onRequestPermission = { checkAndRequestPermissions() }
-                )
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).safeDrawingPadding()) {
+                    MainAppContent(
+                        appearance = appearance,
+                        onAppearanceChange = {
+                            appearance = it
+                            prefs.edit().putString("theme", it.name).apply()
+                        },
+                        viewModel = viewModel,
+                        onRequestPermission = { checkAndRequestPermissions() }
+                    )
+                }
             }
         }
     }
@@ -111,6 +135,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun MainAppContent(
+    appearance: Appearance,
+    onAppearanceChange: (Appearance) -> Unit,
     viewModel: MainViewModel,
     onRequestPermission: () -> Unit
 ) {
@@ -237,6 +263,8 @@ fun MainAppContent(
 
                         composable("settings") {
                             SettingsScreen(
+                                appearance = appearance,
+                                onAppearanceChange = onAppearanceChange,
                                 permissionGranted = permissionGranted,
                                 totalCount = totalCount,
                                 onBackClick = { navController.popBackStack() },
@@ -333,6 +361,8 @@ fun MainAppContent(
 
             composable("settings") {
                 SettingsScreen(
+                    appearance = appearance,
+                    onAppearanceChange = onAppearanceChange,
                     permissionGranted = permissionGranted,
                     totalCount = totalCount,
                     onBackClick = { navController.popBackStack() },
