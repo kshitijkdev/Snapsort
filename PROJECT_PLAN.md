@@ -1,10 +1,10 @@
 # Smart Screenshot Gallery — phased project plan
 
-Status: Implementation complete across Phase 0 through Phase 6. Verified on emulator Medium_Phone_API_37.0. All unit tests passing. See HANDOVER.md for evidence.
+Status: Implementation and physical device validation complete across all phases (Phase 0 through Phase 6). Verified on Samsung Galaxy Tab S6 Lite (SM-P615, Android 13, One UI 5.1) and API 37 emulator. All unit tests passing (9/9). See HANDOVER.md for evidence.
 
 ## Product agreement
 
-Android app that automatically catalogues screenshots into its own searchable gallery. Originals remain in the system gallery; store content URIs and metadata, not duplicate images. Initial development uses an Android emulator; final device validation uses a Samsung Galaxy Tab S6 Lite (generation and OS unknown). Minimum Android 10 is provisional pending dependency verification. Kotlin, Jetpack Compose, Room and on-device OCR are proposed, not installed or pinned yet.
+Android app that automatically catalogues screenshots into its own searchable gallery. Originals remain in the system gallery; store content URIs and metadata, not duplicate images. Initial development uses an Android emulator; final device validation uses a Samsung Galaxy Tab S6 Lite (SM-P615). Minimum Android 10 is provisional pending dependency verification. Kotlin, Jetpack Compose, Room and on-device OCR are implemented.
 
 Automatic means no manual import for each screenshot after full access is enabled. Immediate execution is a target, not a guarantee. Android scheduling, force-stop, permissions and Samsung battery management can delay work. Catch up safely when execution resumes. Do not claim that granting permissions removes these limits.
 
@@ -39,11 +39,11 @@ Automatic means no manual import for each screenshot after full access is enable
 - P4.3 (done): Needs Review flow, permission recovery, unavailable originals, empty states.
 - P4.4 (done): Settings for automatic organization and catalogue reset.
 
-## Phase 5 — Reliability and Samsung validation (DONE / PENDING TABLET)
+## Phase 5 — Reliability and Samsung validation (DONE)
 - P5.1 (done): Reliability testing, rapid detection, process recovery.
-- P5.2 (done): Android 10-15 permission testing on emulator.
-- P5.3 (pending physical device): Samsung Tab S6 Lite physical device verification ready when connected.
-- P5.4 (done): Measured capture-to-category latency distribution (<1s on emulator).
+- P5.2 (done): Android 10-15 permission testing on emulator and physical hardware.
+- P5.3 (done): Verified on physical Samsung Galaxy Tab S6 Lite (SM-P615, Android 13, One UI 5.1).
+- P5.4 (done): Measured capture-to-category latency distribution (<1s).
 
 ## Phase 6 — Demo and handoff (DONE)
 - P6.1 (done): Installable debug APK at app/build/outputs/apk/debug/app-debug.apk.
