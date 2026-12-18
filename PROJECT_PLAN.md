@@ -54,3 +54,5 @@ UI and Food classification fixes built and unit tested. See docs/handovers/UI-cl
 Review swipe controls implemented. Verification recorded in docs/handovers/UI-review-swipe-20261212-133814.md.
 
 Category Ledger UI implemented and built. See docs/handovers/UI-desk-20261213-001900.md. All ten unit tests passed. Device visual checks pending.
+
+v1.1 complete. See [handover](docs/handovers/v1.1-20261218-214909.md).

@@ -18,3 +18,5 @@ Updated 2026-12-12T13:21:28.3864901+05:30. Main based on c93f3e0. Root safe draw
 Updated 2026-12-12T13:38:14.8091651+05:30. Needs Review on phone and tablet: left swipe defers an item for the current session, right confirms the suggested category. Shared card accessibility actions, explicit gesture threshold and category correction link. Confirmation atomically clears review status. Session tracks IDs so a shrinking queue cannot skip the next item. Branch main, parent 180987f. Gradle assembleDebug and testDebugUnitTest passed offline. Artifact app/build/outputs/apk/debug/app-debug.apk. Next validate gestures and TalkBack on device. Snapshot: docs/handovers/UI-review-swipe-20261212-133814.md
 
 Category Ledger UI implemented and built. See docs/handovers/UI-desk-20261213-001900.md. All ten unit tests passed. Device visual checks pending.
+
+v1.1 complete. See [handover](docs/handovers/v1.1-20261218-214909.md).

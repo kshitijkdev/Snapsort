@@ -34,14 +34,17 @@ class MainViewModel(
     private val _selectedCategory = MutableStateFlow<String?>(null)
     val selectedCategory: StateFlow<String?> = _selectedCategory.asStateFlow()
 
-    private val _selectedScreenshot = MutableStateFlow<ScreenshotEntity?>(null)
-    val selectedScreenshot: StateFlow<ScreenshotEntity?> = _selectedScreenshot.asStateFlow()
+    private val selectedId = MutableStateFlow<Long?>(null)
 
     private val _lastCategoryChange = MutableStateFlow<Pair<Long, String>?>(null)
     val lastCategoryChange: StateFlow<Pair<Long, String>?> = _lastCategoryChange.asStateFlow()
 
     val allScreenshots: StateFlow<List<ScreenshotEntity>> = repository.allScreenshots
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val selectedScreenshot = combine(selectedId, allScreenshots) { id, items ->
+        items.find { it.id == id }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val needsReviewScreenshots: StateFlow<List<ScreenshotEntity>> = repository.getNeedsReviewScreenshots()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -54,14 +57,6 @@ class MainViewModel(
             flowOf(emptyList())
         } else {
             repository.searchScreenshots(query)
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val categoryFilteredScreenshots: StateFlow<List<ScreenshotEntity>> = selectedCategory.flatMapLatest { cat ->
-        if (cat == null) {
-            allScreenshots
-        } else {
-            repository.getScreenshotsByCategory(cat)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -103,43 +98,33 @@ class MainViewModel(
     }
 
     fun selectScreenshot(screenshot: ScreenshotEntity?) {
-        _selectedScreenshot.value = screenshot
+        selectedId.value = screenshot?.id
+    }
+
+    fun saveNote(id: Long, note: String) {
+        viewModelScope.launch { repository.saveNote(id, note) }
+    }
+
+    fun editSelection(ids: List<Long>, favorite: Boolean?, category: String?) {
+        if (category != null) _lastCategoryChange.value = null
+        viewModelScope.launch { repository.editSelection(ids, favorite, category) }
     }
 
     fun updateCategoryManual(id: Long, newCategory: String) {
-        viewModelScope.launch {
-            val currentScreenshot = _selectedScreenshot.value
-            if (currentScreenshot != null && currentScreenshot.id == id) {
-                _lastCategoryChange.value = Pair(id, currentScreenshot.category)
-                _selectedScreenshot.value = currentScreenshot.copy(
-                    category = newCategory,
-                    isManualOverride = true
-                )
-            }
-            repository.updateCategoryManual(id, newCategory)
-        }
+        _lastCategoryChange.value = selectedScreenshot.value?.takeIf { it.id == id }?.let { id to it.category }
+        viewModelScope.launch { repository.editSelection(listOf(id), null, newCategory) }
     }
 
     fun undoCategoryChange() {
-        val lastChange = _lastCategoryChange.value ?: return
-        val (id, oldCategory) = lastChange
-        viewModelScope.launch {
-            repository.updateCategoryManual(id, oldCategory)
-            val current = _selectedScreenshot.value
-            if (current != null && current.id == id) {
-                _selectedScreenshot.value = current.copy(
-                    category = oldCategory,
-                    isManualOverride = true
-                )
-            }
-            _lastCategoryChange.value = null
-        }
+        val (id, category) = _lastCategoryChange.value ?: return
+        editSelection(listOf(id), null, category)
     }
 
     fun resetIndex() {
         viewModelScope.launch {
             repository.clearIndex()
-            _selectedScreenshot.value = null
+            selectedId.value = null
+            _lastCategoryChange.value = null
             _selectedCategory.value = null
             _searchQuery.value = ""
         }

@@ -1,6 +1,11 @@
 package dev.kshitijk.snapsort
 
 import android.Manifest
+import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.foundation.layout.*
+import androidx.navigation.compose.currentBackStackEntryAsState
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -61,6 +66,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
 
         checkAndRequestPermissions()
 
@@ -73,6 +81,12 @@ class MainActivity : ComponentActivity() {
                 Appearance.System -> isSystemInDarkTheme()
                 Appearance.Light -> false
                 Appearance.Dark -> true
+            }
+            androidx.compose.runtime.SideEffect {
+                androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
             }
             SnapSortTheme(darkTheme = dark) {
                 val scope = rememberCoroutineScope()
@@ -150,226 +164,143 @@ fun MainAppContent(
     val searchQuery by viewModel.searchQuery.collectAsState()
     val searchResults by viewModel.searchResults.collectAsState()
     val selectedCategory by viewModel.selectedCategory.collectAsState()
-    val categoryFilteredScreenshots by viewModel.categoryFilteredScreenshots.collectAsState()
     val selectedScreenshot by viewModel.selectedScreenshot.collectAsState()
     val lastCategoryChange by viewModel.lastCategoryChange.collectAsState()
     val totalCount by viewModel.totalCount.collectAsState()
 
-    val configuration = LocalConfiguration.current
-    val isTabletWidth = configuration.screenWidthDp >= 600
-
-    if (isTabletWidth) {
-        // Two-pane split view for wide screens (Tablet/Landscape)
-        Surface(modifier = Modifier.fillMaxSize()) {
-            Row(modifier = Modifier.fillMaxSize()) {
-                Box(modifier = Modifier.width(360.dp).fillMaxHeight()) {
+    val entry by navController.currentBackStackEntryAsState()
+    val current = entry?.destination?.route
+    val tabs = listOf("home" to Icons.Default.Home, "gallery" to Icons.Default.GridView,
+        "favorites" to Icons.Default.Star, "settings" to Icons.Default.Settings)
+    val labels = listOf("Home", "Library", "Favorites", "Settings")
+    fun go(route: String) {
+        if (route == current) return
+        viewModel.selectCategory(null)
+        navController.navigate(route) {
+            popUpTo("home")
+            launchSingleTop = true
+        }
+    }
+    val wide = LocalConfiguration.current.screenWidthDp >= 720
+    val showTabs = tabs.any { it.first == current }
+    Row(Modifier.fillMaxSize()) {
+        if (wide && showTabs) NavigationRail {
+            tabs.forEachIndexed { i, (route, icon) ->
+                NavigationRailItem(current == route, { go(route) }, { Icon(icon, null) },
+                    label = { Text(labels[i]) })
+            }
+        }
+        Scaffold(
+            modifier = Modifier.weight(1f),
+            contentWindowInsets = WindowInsets(0),
+            bottomBar = {
+                if (!wide && showTabs) NavigationBar {
+                    tabs.forEachIndexed { i, (route, icon) ->
+                        NavigationBarItem(current == route, { go(route) }, { Icon(icon, null) },
+                            label = { Text(labels[i], maxLines = 1) })
+                    }
+                }
+            }
+        ) { inset ->
+            NavHost(navController, "home", Modifier.padding(inset)) {
+                composable("home") {
                     HomeScreen(
-                        recentScreenshots = recentScreenshots.take(10),
+                        recentScreenshots = recentScreenshots.take(4),
                         categoryCounts = categoryCounts,
                         needsReviewCount = needsReviewCount.size,
                         isScanning = isScanning,
                         permissionGranted = permissionGranted,
-                        onSearchClick = {
-                            navController.navigate("search") {
-                                launchSingleTop = true
-                            }
-                        },
+                        onSearchClick = { navController.navigate("search") },
                         onCategoryClick = { cat ->
                             viewModel.selectCategory(cat)
-                            navController.navigate("gallery") {
-                                launchSingleTop = true
-                            }
+                            navController.navigate("gallery")
                         },
                         onSeeAllClick = {
                             viewModel.selectCategory(null)
-                            navController.navigate("gallery") {
-                                launchSingleTop = true
-                            }
+                            navController.navigate("gallery")
                         },
-                        onNeedsReviewClick = {
-                            navController.navigate("needs_review") {
-                                launchSingleTop = true
-                            }
-                        },
-                        onSettingsClick = {
-                            navController.navigate("settings") {
-                                launchSingleTop = true
-                            }
-                        },
+                        onNeedsReviewClick = { navController.navigate("needs_review") },
+                        onFavoritesClick = { go("favorites") },
                         onScreenshotClick = { screenshot ->
                             viewModel.selectScreenshot(screenshot)
-                            navController.navigate("viewer") {
-                                launchSingleTop = true
-                            }
+                            navController.navigate("viewer")
                         },
                         onRequestPermission = onRequestPermission
                     )
                 }
 
-                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                    NavHost(navController = navController, startDestination = "gallery") {
-                        composable("gallery") {
-                            GalleryScreen(
-                                title = selectedCategory ?: "All Screenshots",
-                                screenshots = categoryFilteredScreenshots,
-                                selectedCategory = selectedCategory,
-                                onCategoryFilterChange = { cat -> viewModel.selectCategory(cat) },
-                                onBackClick = { viewModel.selectCategory(null) },
-                                onScreenshotClick = { screenshot ->
-                                    viewModel.selectScreenshot(screenshot)
-                                    navController.navigate("viewer")
-                                }
-                            )
-                        }
-
-                        composable("search") {
-                            SearchScreen(
-                                query = searchQuery,
-                                results = searchResults,
-                                onQueryChange = { query -> viewModel.onSearchQueryChange(query) },
-                                onBackClick = { navController.popBackStack() },
-                                onScreenshotClick = { screenshot ->
-                                    viewModel.selectScreenshot(screenshot)
-                                    navController.navigate("viewer")
-                                }
-                            )
-                        }
-
-                        composable("viewer") {
-                            ViewerScreen(
-                                screenshot = selectedScreenshot,
-                                onBackClick = { navController.popBackStack() },
-                                onCategoryChange = { id, newCat ->
-                                    viewModel.updateCategoryManual(id, newCat)
-                                },
-                                onUndoClick = { viewModel.undoCategoryChange() },
-                                canUndo = lastCategoryChange != null
-                            )
-                        }
-
-                        composable("needs_review") {
-                            NeedsReviewScreen(
-                                items = needsReviewCount,
-                                onBackClick = { navController.popBackStack() },
-                                onConfirmCategory = { id, cat ->
-                                    viewModel.updateCategoryManual(id, cat)
-                                },
-                                onChooseOther = { screenshot ->
-                                    viewModel.selectScreenshot(screenshot)
-                                    navController.navigate("viewer")
-                                }
-                            )
-                        }
-
-                        composable("settings") {
-                            SettingsScreen(
-                                appearance = appearance,
-                                onAppearanceChange = onAppearanceChange,
-                                permissionGranted = permissionGranted,
-                                totalCount = totalCount,
-                                onBackClick = { navController.popBackStack() },
-                                onRescanClick = { viewModel.triggerScan() },
-                                onResetIndexClick = { viewModel.resetIndex() },
-                                onRequestPermission = onRequestPermission
-                            )
-                        }
+                listOf("gallery", "favorites").forEach { route ->
+                    composable(route) {
+                        val favorites = route == "favorites"
+                        GalleryScreen(
+                            title = if (favorites) "Favorites" else "Library",
+                            items = if (favorites) recentScreenshots.filter { it.favorite } else recentScreenshots,
+                            favoritesOnly = favorites,
+                            onEdit = viewModel::editSelection,
+                            selectedCategory = selectedCategory,
+                            onCategoryFilterChange = { cat -> viewModel.selectCategory(cat) },
+                            onBackClick = { navController.popBackStack() },
+                            onScreenshotClick = { screenshot ->
+                                viewModel.selectScreenshot(screenshot)
+                                navController.navigate("viewer")
+                            }
+                        )
                     }
+
                 }
-            }
-        }
-    } else {
-        // Single pane navigation for phones
-        NavHost(navController = navController, startDestination = "home") {
-            composable("home") {
-                HomeScreen(
-                    recentScreenshots = recentScreenshots.take(10),
-                    categoryCounts = categoryCounts,
-                    needsReviewCount = needsReviewCount.size,
-                    isScanning = isScanning,
-                    permissionGranted = permissionGranted,
-                    onSearchClick = { navController.navigate("search") },
-                    onCategoryClick = { cat ->
-                        viewModel.selectCategory(cat)
-                        navController.navigate("gallery")
-                    },
-                    onSeeAllClick = {
-                        viewModel.selectCategory(null)
-                        navController.navigate("gallery")
-                    },
-                    onNeedsReviewClick = { navController.navigate("needs_review") },
-                    onSettingsClick = { navController.navigate("settings") },
-                    onScreenshotClick = { screenshot ->
-                        viewModel.selectScreenshot(screenshot)
-                        navController.navigate("viewer")
-                    },
-                    onRequestPermission = onRequestPermission
-                )
-            }
+                composable("search") {
+                    SearchScreen(
+                        query = searchQuery,
+                        results = if (searchQuery.isBlank()) recentScreenshots else searchResults,
+                        onQueryChange = { query -> viewModel.onSearchQueryChange(query) },
+                        onBackClick = { navController.popBackStack() },
+                        onScreenshotClick = { screenshot ->
+                            viewModel.selectScreenshot(screenshot)
+                            navController.navigate("viewer")
+                        }
+                    )
+                }
 
-            composable("gallery") {
-                GalleryScreen(
-                    title = selectedCategory ?: "All Screenshots",
-                    screenshots = categoryFilteredScreenshots,
-                    selectedCategory = selectedCategory,
-                    onCategoryFilterChange = { cat -> viewModel.selectCategory(cat) },
-                    onBackClick = { navController.popBackStack() },
-                    onScreenshotClick = { screenshot ->
-                        viewModel.selectScreenshot(screenshot)
-                        navController.navigate("viewer")
-                    }
-                )
-            }
+                composable("viewer") {
+                    ViewerScreen(
+                        screenshot = selectedScreenshot,
+                        onSaveNote = viewModel::saveNote,
+                        onFavorite = { id, value -> viewModel.editSelection(listOf(id), value, null) },
+                        onBackClick = { navController.popBackStack() },
+                        onCategoryChange = { id, newCat ->
+                            viewModel.updateCategoryManual(id, newCat)
+                        },
+                        onUndoClick = { viewModel.undoCategoryChange() },
+                        canUndo = lastCategoryChange?.first == selectedScreenshot?.id && lastCategoryChange != null
+                    )
+                }
 
-            composable("search") {
-                SearchScreen(
-                    query = searchQuery,
-                    results = searchResults,
-                    onQueryChange = { query -> viewModel.onSearchQueryChange(query) },
-                    onBackClick = { navController.popBackStack() },
-                    onScreenshotClick = { screenshot ->
-                        viewModel.selectScreenshot(screenshot)
-                        navController.navigate("viewer")
-                    }
-                )
-            }
+                composable("needs_review") {
+                    NeedsReviewScreen(
+                        items = needsReviewCount,
+                        onBackClick = { navController.popBackStack() },
+                        onConfirmCategory = { id, cat ->
+                            viewModel.updateCategoryManual(id, cat)
+                        },
+                        onChooseOther = { screenshot ->
+                            viewModel.selectScreenshot(screenshot)
+                            navController.navigate("viewer")
+                        }
+                    )
+                }
 
-            composable("viewer") {
-                ViewerScreen(
-                    screenshot = selectedScreenshot,
-                    onBackClick = { navController.popBackStack() },
-                    onCategoryChange = { id, newCat ->
-                        viewModel.updateCategoryManual(id, newCat)
-                    },
-                    onUndoClick = { viewModel.undoCategoryChange() },
-                    canUndo = lastCategoryChange != null
-                )
-            }
-
-            composable("needs_review") {
-                NeedsReviewScreen(
-                    items = needsReviewCount,
-                    onBackClick = { navController.popBackStack() },
-                    onConfirmCategory = { id, cat ->
-                        viewModel.updateCategoryManual(id, cat)
-                    },
-                    onChooseOther = { screenshot ->
-                        viewModel.selectScreenshot(screenshot)
-                        navController.navigate("viewer")
-                    }
-                )
-            }
-
-            composable("settings") {
-                SettingsScreen(
-                    appearance = appearance,
-                    onAppearanceChange = onAppearanceChange,
-                    permissionGranted = permissionGranted,
-                    totalCount = totalCount,
-                    onBackClick = { navController.popBackStack() },
-                    onRescanClick = { viewModel.triggerScan() },
-                    onResetIndexClick = { viewModel.resetIndex() },
-                    onRequestPermission = onRequestPermission
-                )
+                composable("settings") {
+                    SettingsScreen(
+                        appearance = appearance,
+                        onAppearanceChange = onAppearanceChange,
+                        permissionGranted = permissionGranted,
+                        totalCount = totalCount,
+                        onBackClick = { navController.popBackStack() },
+                        onRescanClick = { viewModel.triggerScan() },
+                        onResetIndexClick = { viewModel.resetIndex() },
+                        onRequestPermission = onRequestPermission
+                    )
+                }
             }
         }
     }

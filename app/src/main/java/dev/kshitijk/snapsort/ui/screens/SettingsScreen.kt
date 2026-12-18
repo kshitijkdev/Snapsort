@@ -221,7 +221,7 @@ fun SettingsScreen(
             AlertDialog(
                 onDismissRequest = { showResetDialog = false },
                 title = { Text("Clear local index?") },
-                text = { Text("Your original screenshots stay in Gallery. Only the local search index and category tags created by SnapSort will be cleared.") },
+                text = { Text("Your original screenshots stay in Gallery. This clears the local index, categories, favorites and notes. Notes and favorites cannot be recovered.") },
                 confirmButton = {
                     Button(
                         onClick = {

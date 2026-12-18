@@ -66,21 +66,15 @@ class ScreenshotRepository(
             val uri = Uri.parse(item.contentUriString)
             val result = ScreenshotClassifier.processImage(context, uri)
 
-            val updated = item.copy(
-                category = if (item.isManualOverride) item.category else result.category,
-                tags = result.tags.joinToString(","),
-                ocrText = result.extractedText,
-                processingState = if (item.isManualOverride) ProcessingState.COMPLETED else result.processingState,
-                classifierVersion = ScreenshotClassifier.VERSION,
-                dateProcessed = System.currentTimeMillis()
-            )
-            dao.updateScreenshot(updated)
+            dao.finishScan(item.id, result.category, result.tags.joinToString(","),
+                result.extractedText, ScreenshotClassifier.VERSION, System.currentTimeMillis(), result.processingState)
         }
     }
 
-    suspend fun updateCategoryManual(id: Long, category: String) = withContext(Dispatchers.IO) {
-        dao.updateCategoryManual(id, category)
-    }
+    suspend fun saveNote(id: Long, note: String) = withContext(Dispatchers.IO) { dao.saveNote(id, note) }
+
+    suspend fun editSelection(ids: List<Long>, favorite: Boolean?, category: String?) =
+        withContext(Dispatchers.IO) { dao.editSelection(ids, favorite, category) }
 
     suspend fun clearIndex() = withContext(Dispatchers.IO) {
         dao.deleteAll()

@@ -55,5 +55,7 @@ data class ScreenshotEntity(
     val processingState: String = ProcessingState.PENDING,
     val classifierVersion: Int = 1,
     val isManualOverride: Boolean = false,
-    val dateProcessed: Long = 0
+    val dateProcessed: Long = 0,
+    @androidx.room.ColumnInfo(defaultValue = "0") val favorite: Boolean = false,
+    @androidx.room.ColumnInfo(defaultValue = "''") val note: String = ""
 )
