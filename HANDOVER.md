@@ -20,3 +20,5 @@ Updated 2026-12-12T13:38:14.8091651+05:30. Needs Review on phone and tablet: lef
 Category Ledger UI implemented and built. See docs/handovers/UI-desk-20261213-001900.md. All ten unit tests passed. Device visual checks pending.
 
 v1.1 complete. See [handover](docs/handovers/v1.1-20261218-214909.md).
+
+v2.0 implemented. See [handover](docs/handovers/v2.0-20261218-220450.md).

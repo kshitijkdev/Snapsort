@@ -1,10 +1,8 @@
 package dev.kshitijk.snapsort.ui.screens
 
 import dev.kshitijk.snapsort.ui.theme.Appearance
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
-import androidx.compose.material3.RadioButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -56,6 +54,7 @@ fun SettingsScreen(
     onRequestPermission: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val darkNow = MaterialTheme.colorScheme.surface == dev.kshitijk.snapsort.ui.theme.DarkSurface
     var showResetDialog by remember { mutableStateOf(false) }
 
     Surface(
@@ -84,20 +83,25 @@ fun SettingsScreen(
             }
 
             Column(modifier = Modifier.padding(16.dp)) {
-                Text("Appearance", style = MaterialTheme.typography.titleMedium)
-                Column(Modifier.selectableGroup()) {
-                    Appearance.entries.forEach { option ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth()
-                                .selectable(option == appearance, role = Role.RadioButton) { onAppearanceChange(option) }
-                                .padding(vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(selected = option == appearance, onClick = null)
-                            Spacer(Modifier.width(12.dp))
-                            Text(if (option == Appearance.System) "Follow device theme" else option.name)
-                        }
-                    }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Dark theme", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    Switch(darkNow, { onAppearanceChange(if (it) Appearance.Dark else Appearance.Light) })
+                }
+                val follow = appearance == Appearance.System
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .toggleable(follow, role = Role.Checkbox) {
+                            onAppearanceChange(when {
+                                it -> Appearance.System
+                                darkNow -> Appearance.Dark
+                                else -> Appearance.Light
+                            })
+                        }.padding(vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    androidx.compose.material3.Checkbox(checked = follow, onCheckedChange = null)
+                    Spacer(Modifier.width(12.dp))
+                    Text("Follow device theme")
                 }
                 Spacer(Modifier.height(24.dp))
                 Text(
@@ -169,7 +173,7 @@ fun SettingsScreen(
                         ) {
                             Icon(imageVector = Icons.Default.Refresh, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Re-scan MediaStore")
+                            Text("Scan again")
                         }
 
                         Spacer(modifier = Modifier.height(8.dp))
@@ -208,7 +212,7 @@ fun SettingsScreen(
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = "SnapSort stores metadata and OCR text locally on your device. Original screenshots in system gallery are never deleted or moved.",
+                            text = "SnapSort 2.0 stores its index on this device. Cleanup only moves selected duplicates to trash after Android asks for confirmation.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.secondary
                         )
@@ -221,7 +225,7 @@ fun SettingsScreen(
             AlertDialog(
                 onDismissRequest = { showResetDialog = false },
                 title = { Text("Clear local index?") },
-                text = { Text("Your original screenshots stay in Gallery. This clears the local index, categories, favorites and notes. Notes and favorites cannot be recovered.") },
+                text = { Text("Your original screenshots stay in Gallery. This permanently clears the local index, categories, favorites, collections, filing rules, reminders and notes.") },
                 confirmButton = {
                     Button(
                         onClick = {

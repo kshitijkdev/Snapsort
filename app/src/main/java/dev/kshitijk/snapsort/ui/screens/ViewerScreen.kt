@@ -1,11 +1,6 @@
 package dev.kshitijk.snapsort.ui.screens
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Intent
-import android.os.Build
-import android.os.PersistableBundle
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -38,6 +33,8 @@ import java.util.Date
 @Composable
 fun ViewerScreen(
     screenshot: ScreenshotEntity?,
+    items: List<ScreenshotEntity>,
+    onSimilar: () -> Unit,
     onSaveNote: (Long, String) -> Unit,
     onFavorite: (Long, Boolean) -> Unit,
     onBackClick: () -> Unit,
@@ -57,9 +54,17 @@ fun ViewerScreen(
     var menu by remember { mutableStateOf(false) }
     var scale by remember(id) { mutableFloatStateOf(1f) }
     var offset by remember(id) { mutableStateOf(Offset.Zero) }
+    var collect by remember { mutableStateOf(false) }
     var controls by remember(id) { mutableStateOf(true) }
     var failed by remember(id) { mutableStateOf(false) }
     val context = LocalContext.current
+    DisposableEffect(controls) {
+        val window = (context as? android.app.Activity)?.window
+        val bars = androidx.core.view.WindowInsetsCompat.Type.systemBars()
+        val controller = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, it.decorView) }
+        if (!controls) controller?.hide(bars)
+        onDispose { if (!controls) controller?.show(bars) }
+    }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AsyncImage(
             model = screenshot.contentUriString, contentDescription = screenshot.displayName,
@@ -111,6 +116,11 @@ fun ViewerScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(screenshot.displayName, style = MaterialTheme.typography.titleMedium)
             Text(DateFormat.getDateTimeInstance().format(Date(screenshot.dateTaken)))
+            Row {
+                TextButton({ collect = true }) { Text("Collections") }
+                TextButton({ details = false; onSimilar() }, enabled = screenshot.signature.isNotBlank()) { Text("Find similar") }
+            }
+            if (screenshot.collections.isNotBlank()) Text(screenshot.collections.lines().joinToString(" · "))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(getCategoryIcon(screenshot.category), null, tint = getCategoryColor(screenshot.category))
                 Text(screenshot.category, Modifier.weight(1f).padding(start = 8.dp))
@@ -134,27 +144,29 @@ fun ViewerScreen(
             }
             if (screenshot.note.isNotEmpty()) Text(screenshot.note)
             HorizontalDivider()
-            Text("Extracted text", style = MaterialTheme.typography.titleMedium)
-            val text = screenshot.ocrText
-            if (text.isBlank()) Text("No text available yet.") else {
-                Row {
-                    TextButton({
-                        val clip = ClipData.newPlainText("SnapSort", text)
-                        clip.description.extras = PersistableBundle().apply {
-                            putBoolean("android.content.extra.IS_SENSITIVE", true)
-                        }
-                        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
-                        if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
-                    }) { Icon(Icons.Default.ContentCopy, null); Text(" Copy all") }
-                    TextButton({
-                        val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-                        context.startActivity(Intent.createChooser(intent, "Share extracted text"))
-                    }) { Icon(Icons.Default.Share, null); Text(" Share text") }
+            var showText by rememberSaveable(id) { mutableStateOf(false) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(!showText, { showText = false }, { Text("Overview") })
+                FilterChip(showText, { showText = true }, { Text("Extracted text") })
+            }
+            if (!showText) AssistantPanel(screenshot) else {
+                val text = screenshot.ocrText
+                if (text.isBlank()) Text("No text available yet.") else {
+                    Row {
+                        TextButton({
+                            copyText(context, text)
+                        }) { Icon(Icons.Default.ContentCopy, null); Text(" Copy all") }
+                        TextButton({
+                            val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                            context.startActivity(Intent.createChooser(intent, "Share extracted text"))
+                        }) { Icon(Icons.Default.Share, null); Text(" Share text") }
+                    }
+                    SelectionContainer { Text(text, Modifier.padding(bottom = 12.dp)) }
                 }
-                SelectionContainer { Text(text, Modifier.padding(bottom = 24.dp)) }
             }
         }
     }
+    if (collect) CollectionDialog(items, listOf(screenshot)) { collect = false }
     if (editing) {
         var draft by rememberSaveable(id) { mutableStateOf(screenshot.note) }
         AlertDialog(onDismissRequest = { editing = false }, title = { Text("Note") },

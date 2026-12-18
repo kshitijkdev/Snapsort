@@ -5,7 +5,7 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
-@Database(entities = [ScreenshotEntity::class], version = 2, exportSchema = false)
+@Database(entities = [ScreenshotEntity::class], version = 3, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun screenshotDao(): ScreenshotDao
 
@@ -14,6 +14,15 @@ abstract class AppDatabase : RoomDatabase() {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE screenshots ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE screenshots ADD COLUMN note TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        val migration2To3 = object : androidx.room.migration.Migration(2, 3) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                for (field in listOf("labels", "qr", "digest", "signature", "collections")) {
+                    db.execSQL("ALTER TABLE screenshots ADD COLUMN $field TEXT NOT NULL DEFAULT ''")
+                }
+                db.execSQL("ALTER TABLE screenshots ADD COLUMN reminder INTEGER NOT NULL DEFAULT 0")
             }
         }
 
@@ -27,7 +36,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "snapsort_database"
                 )
-                    .addMigrations(migration1To2)
+                    .addMigrations(migration1To2, migration2To3)
                     .build()
                 INSTANCE = instance
                 instance

@@ -57,5 +57,11 @@ data class ScreenshotEntity(
     val isManualOverride: Boolean = false,
     val dateProcessed: Long = 0,
     @androidx.room.ColumnInfo(defaultValue = "0") val favorite: Boolean = false,
-    @androidx.room.ColumnInfo(defaultValue = "''") val note: String = ""
+    @androidx.room.ColumnInfo(defaultValue = "''") val note: String = "",
+    @androidx.room.ColumnInfo(defaultValue = "''") val labels: String = "",
+    @androidx.room.ColumnInfo(defaultValue = "''") val qr: String = "",
+    @androidx.room.ColumnInfo(defaultValue = "''") val digest: String = "",
+    @androidx.room.ColumnInfo(defaultValue = "''") val signature: String = "",
+    @androidx.room.ColumnInfo(defaultValue = "''") val collections: String = "",
+    @androidx.room.ColumnInfo(defaultValue = "0") val reminder: Long = 0
 )

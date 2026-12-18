@@ -34,17 +34,19 @@ enum class Appearance { System, Light, Dark }
 
 private val DarkColorScheme = darkColorScheme(
     primary = DarkPrimary,
-    secondaryContainer = Color(0xFF66391D),
-    onSecondaryContainer = Color(0xFFFFDFC7),
-    surfaceContainerHigh = Color(0xFF23362E),
-    surfaceContainerHighest = Color(0xFF2A4337),
+    outlineVariant = Color(0xFF555559),
+    onSurfaceVariant = Color(0xFFE5E5E6),
+    secondaryContainer = Color(0xFFDEFF62),
+    onSecondaryContainer = Color(0xFF111405),
+    surfaceContainerHigh = Color(0xFF202023),
+    surfaceContainerHighest = Color(0xFF2D2D30),
     onPrimary = DarkSurface,
     background = DarkSurface,
     onBackground = DarkOnSurface,
-    surfaceContainerLow = Color(0xFF1F302A),
-    outline = Color(0xFF3A3A3C),
-    primaryContainer = Color(0xFF244C3B),
-    onPrimaryContainer = Color(0xFFCAEDD8),
+    surfaceContainerLow = Color(0xFF121214),
+    outline = Color(0xFF89898E),
+    primaryContainer = Color(0xFF333D16),
+    onPrimaryContainer = Color(0xFFE7FF91),
     surface = DarkSurface,
     onSurface = DarkOnSurface,
     surfaceContainer = DarkContainer,
@@ -79,7 +81,11 @@ fun SnapSortTheme(
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
 
     MaterialTheme(
-        colorScheme = colorScheme, typography = type,
+        colorScheme = colorScheme, typography = if (darkTheme) type.copy(
+            headlineLarge = type.headlineLarge.copy(fontFamily = reading),
+            headlineSmall = type.headlineSmall.copy(fontFamily = reading),
+            titleLarge = type.titleLarge.copy(fontFamily = reading)
+        ) else type,
         content = content
     )
 }

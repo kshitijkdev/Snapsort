@@ -1,7 +1,6 @@
 package dev.kshitijk.snapsort.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -17,18 +16,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import dev.kshitijk.snapsort.data.Categories
 import dev.kshitijk.snapsort.data.ScreenshotEntity
 import dev.kshitijk.snapsort.ui.theme.*
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @Composable
 fun HomeScreen(
@@ -41,6 +35,7 @@ fun HomeScreen(
     onCategoryClick: (String) -> Unit,
     onSeeAllClick: () -> Unit,
     onNeedsReviewClick: () -> Unit,
+    onTheme: () -> Unit,
     onFavoritesClick: () -> Unit,
     onScreenshotClick: (ScreenshotEntity) -> Unit,
     onRequestPermission: () -> Unit,
@@ -96,10 +91,10 @@ fun HomeScreen(
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.AutoAwesomeMotion, null, Modifier.size(28.dp), tint = colors.primary)
+            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(dev.kshitijk.snapsort.R.drawable.snap_mark), null, Modifier.size(35.dp))
             Text("SnapSort", Modifier.padding(start = 10.dp), style = MaterialTheme.typography.headlineLarge, fontSize = 34.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
-            Text("${categoryCounts.values.sum()} saved", color = colors.secondary, style = MaterialTheme.typography.labelMedium)
+            IconButton(onTheme) { Icon(Icons.Default.DarkMode, "Use dark theme") }
             if (isScanning) CircularProgressIndicator(Modifier.padding(start = 14.dp).size(18.dp), strokeWidth = 2.dp)
         }
         Surface(onClick = onSearchClick, shape = RoundedCornerShape(10.dp), color = colors.primaryContainer) {

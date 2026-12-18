@@ -36,27 +36,48 @@ interface ScreenshotDao {
     @Query("SELECT COUNT(*) FROM screenshots WHERE processingState = 'NEEDS_REVIEW'")
     fun getNeedsReviewCount(): Flow<Int>
 
-    @Query("SELECT * FROM screenshots WHERE note LIKE '%' || :query || '%' OR ocrText LIKE '%' || :query || '%' OR displayName LIKE '%' || :query || '%' OR category LIKE '%' || :query || '%' OR tags LIKE '%' || :query || '%' ORDER BY dateTaken DESC")
-    fun searchScreenshots(query: String): Flow<List<ScreenshotEntity>>
-
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     fun insertScreenshots(screenshots: List<ScreenshotEntity>): List<Long>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     fun insertScreenshot(screenshot: ScreenshotEntity): Long
 
-    @Query("SELECT * FROM screenshots WHERE classifierVersion < :version AND isManualOverride = 0 AND processingState IN ('COMPLETED','NEEDS_REVIEW') AND ocrText != '' LIMIT 64")
-    fun outdated(version: Int): List<ScreenshotEntity>
-
-    @Query("UPDATE screenshots SET category=:category, tags=:tags, processingState=:state, classifierVersion=:version WHERE id=:id AND isManualOverride=0 AND classifierVersion < :version AND processingState IN ('COMPLETED','NEEDS_REVIEW')")
-    fun refreshClassification(id: Long, category: String, tags: String, state: String, version: Int)
+    @Query("""SELECT * FROM screenshots WHERE processingState='PENDING'
+        OR (classifierVersion < :version AND processingState IN ('COMPLETED','NEEDS_REVIEW','FAILED'))
+        ORDER BY dateTaken DESC LIMIT 16""")
+    fun pending(version: Int): List<ScreenshotEntity>
 
     @Query("""UPDATE screenshots SET
-        category = CASE WHEN isManualOverride THEN category ELSE :category END,
-        tags=:tags, ocrText=:text, classifierVersion=:version, dateProcessed=:time,
+        category = CASE WHEN isManualOverride OR :state='FAILED' THEN category ELSE :category END,
+        tags=CASE WHEN :state='FAILED' THEN tags ELSE :tags END,
+        ocrText=CASE WHEN :state='FAILED' THEN ocrText ELSE :text END,
+        classifierVersion=:version, dateProcessed=:time, labels=:labels, qr=:qr, digest=:digest, signature=:signature,
         processingState=CASE WHEN isManualOverride AND :state='NEEDS_REVIEW' THEN 'COMPLETED' ELSE :state END
-        WHERE id=:id AND processingState='PENDING'""")
-    fun finishScan(id: Long, category: String, tags: String, text: String, version: Int, time: Long, state: String)
+        WHERE id=:id""")
+    fun finishScan(id: Long, category: String, tags: String, text: String, version: Int, time: Long,
+        state: String, labels: String, qr: String, digest: String, signature: String)
+
+    @Query("UPDATE screenshots SET collections=:names WHERE id=:id")
+    fun setCollections(id: Long, names: String)
+
+    @Transaction
+    fun collection(ids: List<Long>, name: String, add: Boolean) {
+        require(name.isNotBlank() && name.none { it.isISOControl() })
+        for (id in ids) {
+            val names = getScreenshotById(id)?.collections?.lines()?.filter(String::isNotBlank)?.toMutableSet() ?: continue
+            if (add) names.add(name) else names.remove(name)
+            setCollections(id, names.joinToString("\n"))
+        }
+    }
+
+    @Query("UPDATE screenshots SET reminder=:time WHERE id=:id")
+    fun remind(id: Long, time: Long)
+
+    @Query("UPDATE screenshots SET reminder=0 WHERE id=:id AND reminder=:time")
+    fun clearReminder(id: Long, time: Long)
+
+    @Query("DELETE FROM screenshots WHERE id IN (:ids)")
+    fun forget(ids: List<Long>)
 
     @Query("UPDATE screenshots SET note=:note WHERE id=:id")
     fun saveNote(id: Long, note: String)

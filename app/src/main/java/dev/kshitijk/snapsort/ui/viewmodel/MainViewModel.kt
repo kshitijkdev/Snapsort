@@ -6,18 +6,15 @@ import androidx.lifecycle.viewModelScope
 import dev.kshitijk.snapsort.data.Categories
 import dev.kshitijk.snapsort.data.ScreenshotEntity
 import dev.kshitijk.snapsort.repository.ScreenshotRepository
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class MainViewModel(
     private val repository: ScreenshotRepository
 ) : ViewModel() {
@@ -52,13 +49,10 @@ class MainViewModel(
     val totalCount: StateFlow<Int> = repository.totalCount
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
-    val searchResults: StateFlow<List<ScreenshotEntity>> = searchQuery.flatMapLatest { query ->
-        if (query.isBlank()) {
-            flowOf(emptyList())
-        } else {
-            repository.searchScreenshots(query)
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val searchResults = combine(searchQuery, allScreenshots) { query, items ->
+        dev.kshitijk.snapsort.classifier.Insights.search(items, query)
+    }.flowOn(kotlinx.coroutines.Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val categoryCounts: StateFlow<Map<String, Int>> = combine(
         Categories.ALL.map { cat ->

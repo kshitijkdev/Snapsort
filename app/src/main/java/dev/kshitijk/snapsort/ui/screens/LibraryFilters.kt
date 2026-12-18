@@ -1,6 +1,12 @@
 package dev.kshitijk.snapsort.ui.screens
 
 import android.app.DatePickerDialog
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -44,10 +50,28 @@ internal fun LibraryFilters(
     var picker by remember { mutableStateOf<String?>(null) }
     val active = favorites || category != null || from != null || to != null
     val format = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT) }
-    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+    var dateMenu by remember { mutableStateOf(false) }
+    val dark = MaterialTheme.colorScheme.surface == dev.kshitijk.snapsort.ui.theme.DarkSurface
+    val dateLabel = when {
+        from != null && from == to -> if (from == LocalDate.now()) "Today" else format.format(from)
+        from == LocalDate.now().minusDays(6) && to == LocalDate.now() -> "Last 7 days"
+        from == LocalDate.now().minusDays(29) && to == LocalDate.now() -> "Last 30 days"
+        from != null && to != null -> "${format.format(from)} – ${format.format(to)}"
+        from != null -> "From ${format.format(from)}"
+        to != null -> "To ${format.format(to)}"
+        else -> "Date"
+    }
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Pill("All", !active, dark) {
+            favorites = false
+            from = null
+            to = null
+            changeCategory(null)
+        }
+        if (!favoritesOnly) Pill("Favorites", favorites, dark, star = true) { favorites = !favorites }
         Box {
-            FilterChip(category != null, { menu = true }, { Text(category ?: "Category") })
+            Pill(category ?: "Category", category != null, dark, arrow = true) { menu = true }
             DropdownMenu(menu, { menu = false }) {
                 (listOf(null) + Categories.ALL).forEach { name ->
                     DropdownMenuItem({ Text(name ?: "All categories") }, {
@@ -57,16 +81,29 @@ internal fun LibraryFilters(
                 }
             }
         }
-        if (!favoritesOnly) FilterChip(favorites, { favorites = !favorites }, { Text("Favorites") },
-            leadingIcon = { Icon(Icons.Default.Star, null, Modifier.size(18.dp)) })
-        FilterChip(from != null, { picker = "From" }, { Text(from?.let { "From ${format.format(it)}" } ?: "From") })
-        FilterChip(to != null, { picker = "To" }, { Text(to?.let { "To ${format.format(it)}" } ?: "To") })
-        if (active) TextButton({
-            favorites = false
-            from = null
-            to = null
-            changeCategory(null)
-        }) { Text("Reset") }
+        Box {
+            Pill(dateLabel, from != null || to != null, dark, arrow = true) { dateMenu = true }
+            DropdownMenu(dateMenu, { dateMenu = false }) {
+                listOf("Today", "Last 7 days", "Last 30 days", "From", "To", "Clear dates").forEach { choice ->
+                    DropdownMenuItem({ Text(choice) }, {
+                        dateMenu = false
+                        val today = LocalDate.now()
+                        when (choice) {
+                            "From", "To" -> picker = choice
+                            "Clear dates" -> { from = null; to = null }
+                            else -> {
+                                to = today
+                                from = today.minusDays(when (choice) {
+                                    "Today" -> 0L
+                                    "Last 7 days" -> 6L
+                                    else -> 29L
+                                })
+                            }
+                        }
+                    })
+                }
+            }
+        }
     }
     picker?.let { label ->
         val context = LocalContext.current
@@ -92,4 +129,22 @@ internal fun LibraryFilters(
         if (active) filterItems(items, category, favorites, from, to) else items
     }
     content(filtered, active)
+}
+
+@Composable
+private fun Pill(label: String, active: Boolean, dark: Boolean, star: Boolean = false,
+                 arrow: Boolean = false, click: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(onClick = click, shape = CircleShape,
+        color = if (active) colors.primary else colors.surface,
+        contentColor = if (active) colors.onPrimary else colors.onSurface,
+        border = if (active) null else androidx.compose.foundation.BorderStroke(1.dp, colors.outline)) {
+        Row(Modifier.heightIn(min = 34.dp).padding(horizontal = if (label == "All") 16.dp else 10.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(label, fontSize = 14.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
+            if (arrow) Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(16.dp))
+            if (star) Icon(Icons.Default.Star, null, Modifier.size(16.dp),
+                tint = if (active && dark) Color.Black else Color(0xFFFFBD26))
+        }
+    }
 }

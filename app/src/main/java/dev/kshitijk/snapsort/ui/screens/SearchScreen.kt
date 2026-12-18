@@ -113,7 +113,7 @@ fun SearchScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Search a note or screenshot, or use the filters above.",
+                            text = "Try “payments last week”, “my favorite tickets” or a word from a note.",
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.secondary
                         )

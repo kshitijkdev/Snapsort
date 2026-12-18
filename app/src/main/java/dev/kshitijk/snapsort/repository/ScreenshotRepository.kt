@@ -2,6 +2,7 @@ package dev.kshitijk.snapsort.repository
 
 import android.content.Context
 import android.net.Uri
+import kotlinx.coroutines.sync.withLock
 import dev.kshitijk.snapsort.classifier.ScreenshotClassifier
 import dev.kshitijk.snapsort.data.ProcessingState
 import dev.kshitijk.snapsort.data.ScreenshotDao
@@ -28,10 +29,6 @@ class ScreenshotRepository(
         return dao.getCountByCategory(category)
     }
 
-    fun searchScreenshots(query: String): Flow<List<ScreenshotEntity>> {
-        return dao.searchScreenshots(query)
-    }
-
     fun getNeedsReviewScreenshots(): Flow<List<ScreenshotEntity>> {
         return dao.getScreenshotsByProcessingState(ProcessingState.NEEDS_REVIEW)
     }
@@ -49,25 +46,20 @@ class ScreenshotRepository(
         return@withContext newScreenshots.size
     }
 
+    private val processing = kotlinx.coroutines.sync.Mutex()
+
     suspend fun processPending() = withContext(Dispatchers.IO) {
-        while (true) {
-            val batch = dao.outdated(ScreenshotClassifier.VERSION)
-            if (batch.isEmpty()) break
-            for (item in batch) {
-                val result = ScreenshotClassifier.classifyText(item.ocrText)
-                dao.refreshClassification(item.id, result.category, result.tags.joinToString(","),
-                    result.processingState, ScreenshotClassifier.VERSION)
+        processing.withLock {
+            while (true) {
+                val batch = dao.pending(ScreenshotClassifier.VERSION)
+                if (batch.isEmpty()) break
+                for (item in batch) {
+                    val result = ScreenshotClassifier.processImage(context, Uri.parse(item.contentUriString))
+                    dao.finishScan(item.id, result.category, result.tags.joinToString(","),
+                        result.extractedText, ScreenshotClassifier.VERSION, System.currentTimeMillis(),
+                        result.processingState, result.labels, result.qr, result.digest, result.signature)
+                }
             }
-        }
-        val pendingFlow = dao.getScreenshotsByProcessingState(ProcessingState.PENDING)
-        val pendingList = pendingFlow.firstOrNull() ?: emptyList()
-
-        for (item in pendingList) {
-            val uri = Uri.parse(item.contentUriString)
-            val result = ScreenshotClassifier.processImage(context, uri)
-
-            dao.finishScan(item.id, result.category, result.tags.joinToString(","),
-                result.extractedText, ScreenshotClassifier.VERSION, System.currentTimeMillis(), result.processingState)
         }
     }
 
@@ -78,6 +70,9 @@ class ScreenshotRepository(
 
     suspend fun clearIndex() = withContext(Dispatchers.IO) {
         dao.deleteAll()
+        context.getSharedPreferences("rules", Context.MODE_PRIVATE).edit().clear().apply()
+        androidx.work.WorkManager.getInstance(context).cancelAllWorkByTag("snap-reminders")
+        context.getSystemService(android.app.NotificationManager::class.java).cancelAll()
     }
 
     suspend fun verifyAccessibleOriginals() = withContext(Dispatchers.IO) {

@@ -12,6 +12,8 @@ import android.os.Bundle
 import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -24,10 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -35,7 +34,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -66,9 +64,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        enableEdgeToEdge()
 
         checkAndRequestPermissions()
 
@@ -170,9 +166,22 @@ fun MainAppContent(
 
     val entry by navController.currentBackStackEntryAsState()
     val current = entry?.destination?.route
-    val tabs = listOf("home" to Icons.Default.Home, "gallery" to Icons.Default.GridView,
+    val activity = androidx.compose.ui.platform.LocalContext.current as? MainActivity
+    androidx.compose.runtime.LaunchedEffect(current, recentScreenshots) {
+        val request = activity?.intent ?: return@LaunchedEffect
+        if (current == null || !request.hasExtra("reminder")) return@LaunchedEffect
+        val id = request.getLongExtra("reminder", -1)
+        recentScreenshots.find { it.id == id && it.reminder <= System.currentTimeMillis() }?.let {
+            request.removeExtra("reminder")
+            viewModel.selectScreenshot(it)
+            navController.navigate("viewer") { launchSingleTop = true }
+        }
+    }
+    val dark = MaterialTheme.colorScheme.surface == dev.kshitijk.snapsort.ui.theme.DarkSurface
+    val tabs = if (dark) listOf("home" to Icons.Default.Home, "gallery" to Icons.Default.GridView,
+        "needs_review" to Icons.AutoMirrored.Filled.FactCheck) else listOf("home" to Icons.Default.Home, "gallery" to Icons.Default.GridView,
         "favorites" to Icons.Default.Star, "settings" to Icons.Default.Settings)
-    val labels = listOf("Home", "Library", "Favorites", "Settings")
+    val labels = if (dark) listOf("Home", "Library", "Review") else listOf("Home", "Library", "Favorites", "Settings")
     fun go(route: String) {
         if (route == current) return
         viewModel.selectCategory(null)
@@ -197,6 +206,11 @@ fun MainAppContent(
                 if (!wide && showTabs) NavigationBar {
                     tabs.forEachIndexed { i, (route, icon) ->
                         NavigationBarItem(current == route, { go(route) }, { Icon(icon, null) },
+                            colors = if (!dark) NavigationBarItemDefaults.colors() else NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                indicatorColor = MaterialTheme.colorScheme.surfaceContainer
+                            ),
                             label = { Text(labels[i], maxLines = 1) })
                     }
                 }
@@ -204,7 +218,23 @@ fun MainAppContent(
         ) { inset ->
             NavHost(navController, "home", Modifier.padding(inset)) {
                 composable("home") {
-                    HomeScreen(
+                    if (dark) {
+                        var category by remember { mutableStateOf<String?>(null) }
+                        Column {
+                            if (!permissionGranted) TextButton(onRequestPermission) { Text("Allow screenshot access") }
+                            GalleryScreen(
+                                title = "SnapSort", items = recentScreenshots, favoritesOnly = false,
+                                onEdit = viewModel::editSelection, selectedCategory = category,
+                                onCategoryFilterChange = { category = it },
+                                onBackClick = { category = null },
+                                onScreenshotClick = { viewModel.selectScreenshot(it); navController.navigate("viewer") },
+                                onSearch = { navController.navigate("search") },
+                                onSettings = { navController.navigate("settings") },
+                                onLight = { onAppearanceChange(Appearance.Light) }
+                            )
+                        }
+                    } else HomeScreen(
+                        onTheme = { onAppearanceChange(Appearance.Dark) },
                         recentScreenshots = recentScreenshots.take(4),
                         categoryCounts = categoryCounts,
                         needsReviewCount = needsReviewCount.size,
@@ -261,9 +291,28 @@ fun MainAppContent(
                     )
                 }
 
+                composable("similar") {
+                    val source = selectedScreenshot
+                    val sorted by androidx.compose.runtime.produceState(emptyList<dev.kshitijk.snapsort.data.ScreenshotEntity>(), source, recentScreenshots) {
+                        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                            if (source == null) emptyList() else recentScreenshots.asSequence()
+                                .filter { it.id != source.id && it.signature.isNotBlank() }
+                                .map { it to dev.kshitijk.snapsort.classifier.Insights.distance(source, it) }
+                                .sortedBy { it.second }.take(24).map { it.first }.toList()
+                        }
+                    }
+                    var category by remember { mutableStateOf<String?>(null) }
+                    GalleryScreen("Similar", sorted, true, viewModel::editSelection, category, { category = it },
+                        { navController.popBackStack() }, { item ->
+                            viewModel.selectScreenshot(item)
+                            navController.popBackStack()
+                        }, similar = true)
+                }
                 composable("viewer") {
                     ViewerScreen(
                         screenshot = selectedScreenshot,
+                        items = recentScreenshots,
+                        onSimilar = { navController.navigate("similar") },
                         onSaveNote = viewModel::saveNote,
                         onFavorite = { id, value -> viewModel.editSelection(listOf(id), value, null) },
                         onBackClick = { navController.popBackStack() },

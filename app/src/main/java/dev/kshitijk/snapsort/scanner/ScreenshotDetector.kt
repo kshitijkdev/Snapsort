@@ -103,8 +103,9 @@ object ScreenshotDetector {
                 while (cursor.moveToNext()) {
                     val mediaStoreId = cursor.getLong(idColumn)
                     val displayName = cursor.getString(nameColumn) ?: "Screenshot"
-                    val dateTaken = cursor.getLong(dateTakenColumn).let { if (it == 0L) System.currentTimeMillis() else it }
                     val dateAdded = cursor.getLong(dateAddedColumn)
+                    val dateTaken = cursor.getLong(dateTakenColumn).takeIf { it > 0 }
+                        ?: dateAdded.takeIf { it > 0 }?.times(1000) ?: System.currentTimeMillis()
                     val width = cursor.getInt(widthColumn)
                     val height = cursor.getInt(heightColumn)
                     val size = cursor.getLong(sizeColumn)

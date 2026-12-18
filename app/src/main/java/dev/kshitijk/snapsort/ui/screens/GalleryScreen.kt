@@ -1,6 +1,9 @@
 package dev.kshitijk.snapsort.ui.screens
 
 import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -36,13 +39,34 @@ fun GalleryScreen(
     onCategoryFilterChange: (String?) -> Unit,
     onBackClick: () -> Unit,
     onScreenshotClick: (ScreenshotEntity) -> Unit,
+    similar: Boolean = false,
+    onSearch: (() -> Unit)? = null,
+    onSettings: (() -> Unit)? = null,
+    onLight: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val home = onSearch != null
+    val dark = MaterialTheme.colorScheme.surface == dev.kshitijk.snapsort.ui.theme.DarkSurface
     Surface(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.surface
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
+            var collection by rememberSaveable { mutableStateOf<String?>(null) }
+            var reminders by rememberSaveable { mutableStateOf(false) }
+            var cleanup by rememberSaveable { mutableStateOf(false) }
+            var chooseCollection by remember { mutableStateOf(false) }
+            var showCollections by remember { mutableStateOf(false) }
+            val groups = remember(items) { names(items) }
+            val copies = remember(items) { duplicates(items) }
+            val visible = remember(items, cleanup, collection, reminders) {
+                when {
+                    reminders -> items.filter { it.reminder > 0 }.sortedBy { it.reminder }
+                    cleanup -> copies
+                    collection != null -> items.filter { collection in it.collections.lines() }
+                    else -> items
+                }
+            }
             var selection by rememberSaveable { mutableStateOf(longArrayOf()) }
             var selecting by rememberSaveable { mutableStateOf(false) }
             var categories by remember { mutableStateOf(false) }
@@ -50,7 +74,16 @@ fun GalleryScreen(
                 selection = longArrayOf()
                 selecting = false
                 categories = false
+                chooseCollection = false
             }
+            fun resetGroup() {
+                collection = null
+                reminders = false
+                cleanup = false
+                showCollections = false
+                finish()
+            }
+            BackHandler(collection != null || cleanup || reminders) { resetGroup() }
             BackHandler(selecting) { finish() }
             fun toggle(id: Long) {
                 selecting = true
@@ -62,7 +95,7 @@ fun GalleryScreen(
                     .padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { if (selecting) finish() else onBackClick() }) {
+                if (!home || selecting) IconButton(onClick = { if (selecting) finish() else if (collection != null || cleanup || reminders) resetGroup() else onBackClick() }) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Back"
@@ -70,18 +103,80 @@ fun GalleryScreen(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = if (selecting) "Select screenshots" else title,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    text = if (selecting) "Select screenshots" else if (reminders) "Reminders" else if (cleanup) "Duplicates" else collection ?: title,
+                    maxLines = 1,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold,
+                        fontSize = if (home && !selecting) 27.sp else 21.sp),
                     modifier = Modifier.weight(1f)
                 )
-                if (!selecting) TextButton({ selecting = true }) { Text("Select") }
+                if (!selecting && home) {
+                    if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 360) IconButton(requireNotNull(onLight)) { Icon(Icons.Default.LightMode, "Use light theme") }
+                    IconButton(requireNotNull(onSettings)) { Icon(Icons.Default.Settings, "Settings") }
+                    IconButton(requireNotNull(onSearch)) { Icon(Icons.Default.Search, "Search") }
+                }
+                if (!selecting && !favoritesOnly && !home) Box {
+                    IconButton({ showCollections = true }) { Icon(Icons.Default.FolderOpen, "Collections and cleanup") }
+                    DropdownMenu(showCollections, { showCollections = false }) {
+                        DropdownMenuItem({ Text("All screenshots") }, { resetGroup() })
+                        DropdownMenuItem({ Text("Clean up duplicates · ${copies.size}") }, {
+                            resetGroup()
+                            cleanup = true
+                            onCategoryFilterChange(null)
+                        })
+                        DropdownMenuItem({ Text("Reminders · " + items.count { it.reminder > 0 }) }, {
+                            resetGroup()
+                            reminders = true
+                            onCategoryFilterChange(null)
+                        })
+                        groups.forEach { name ->
+                            DropdownMenuItem({ Text(name) }, {
+                                resetGroup()
+                                collection = name
+                                onCategoryFilterChange(null)
+                            })
+                        }
+                        if (groups.isEmpty()) DropdownMenuItem({ Text("Select images to create a collection") },
+                            { showCollections = false; selecting = true })
+                    }
+                }
+                if (!selecting) TextButton({ selecting = true }, contentPadding = PaddingValues(6.dp)) { Text("Select", fontSize = 16.sp) }
             }
 
-            LibraryFilters(items, selectedCategory, onCategoryFilterChange, favoritesOnly) { screenshots, active ->
+            if (!home && !favoritesOnly && !cleanup && !reminders && collection == null && !selecting) {
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    fun openGroup() {
+                        resetGroup()
+                        onCategoryFilterChange(null)
+                    }
+                    LibraryShortcut("Clean up", copies.size, Icons.Default.CleaningServices) {
+                        openGroup()
+                        cleanup = true
+                    }
+                    LibraryShortcut("Reminders", items.count { it.reminder > 0 }, Icons.Default.NotificationsNone) {
+                        openGroup()
+                        reminders = true
+                    }
+                    groups.forEach { name ->
+                        LibraryShortcut(name, items.count { name in it.collections.lines() }, Icons.Default.Folder) {
+                            openGroup()
+                            collection = name
+                        }
+                    }
+                }
+            }
+            if (cleanup) Text(
+                if (copies.isEmpty()) "No spare copies found." else
+                    "Exact copies only · ${copies.sumOf { it.size } / 1024} KB. One original stays. Select up to 200 copies to review.",
+                Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall)
+            LibraryFilters(visible, selectedCategory, onCategoryFilterChange, favoritesOnly) { screenshots, active ->
                 val selected = remember(selection, screenshots) {
+                    if (selection.isEmpty()) return@remember emptySet<Long>()
                     val ids = selection.toSet()
                     screenshots.filter { it.id in ids }.map { it.id }.toSet()
                 }
+                val picked = remember(selected, screenshots) { screenshots.filter { it.id in selected } }
+                if (chooseCollection && picked.isNotEmpty()) CollectionDialog(items, picked) { finish() }
                 if (selecting) {
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
@@ -90,23 +185,30 @@ fun GalleryScreen(
                         TextButton({
                             selection = if (all) longArrayOf() else screenshots.map { it.id }.toLongArray()
                         }) { Text(if (all) "Clear" else "Select all") }
-                        Box {
-                            TextButton({ categories = true }, enabled = selected.isNotEmpty()) { Text("Categorize") }
-                            DropdownMenu(categories, { categories = false }) {
-                                Categories.ALL.forEach { name ->
-                                    DropdownMenuItem({ Text(name) }, {
-                                        onEdit(selected.toList(), null, name)
-                                        finish()
-                                    })
+                        if (cleanup) CleanupButton(picked, items) { finish() }
+                        else {
+                            IconButton({ chooseCollection = true }, enabled = selected.isNotEmpty()) {
+                                Icon(Icons.Default.CreateNewFolder, "Add to collection")
+                            }
+                            Box {
+                                TextButton({ categories = true }, enabled = selected.isNotEmpty()) { Text("Categorize") }
+                                DropdownMenu(categories, { categories = false }) {
+                                    Categories.ALL.forEach { name ->
+                                        DropdownMenuItem({ Text(name) }, {
+                                            onEdit(selected.toList(), null, name)
+                                            finish()
+                                        })
+                                    }
                                 }
                             }
-                        }
-                        val add = screenshots.any { it.id in selected && !it.favorite }
-                        TextButton({
-                            onEdit(selected.toList(), add, null)
-                            finish()
-                        }, enabled = selected.isNotEmpty()) {
-                            Text(if (add || selected.isEmpty()) "Favorite" else "Unfavorite")
+                            val add = screenshots.any { it.id in selected && !it.favorite }
+                            TextButton({
+                                onEdit(selected.toList(), add, null)
+                                finish()
+                            }, enabled = selected.isNotEmpty()) {
+                                Icon(if (add || selected.isEmpty()) Icons.Default.StarBorder else Icons.Default.Star,
+                                    if (add || selected.isEmpty()) "Favorite" else "Unfavorite")
+                            }
                         }
                     }
                 }
@@ -120,7 +222,14 @@ fun GalleryScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = if (active) "No screenshots match these filters." else if (favoritesOnly) "Tap the star on a screenshot to save it here." else "No screenshots found.",
+                            text = when {
+                                active -> "No screenshots match these filters."
+                                cleanup -> "All caught up."
+                                reminders -> "Open a screenshot and tap Remind me to schedule a reminder."
+                                similar -> "No other images indexed yet."
+                                favoritesOnly -> "Tap the star on a screenshot to save it here."
+                                else -> "No screenshots found."
+                            },
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.secondary
                         )
@@ -128,11 +237,12 @@ fun GalleryScreen(
                 } else {
                     val today = java.time.LocalDate.now()
                     val zone = java.time.ZoneId.systemDefault()
-                    val days = remember(screenshots, zone) {
-                        screenshots.groupBy { java.time.Instant.ofEpochMilli(it.dateTaken).atZone(zone).toLocalDate() }
+                    val days = remember(screenshots, zone, reminders, similar) {
+                        if (similar) mapOf(today to screenshots)
+                        else screenshots.groupBy { java.time.Instant.ofEpochMilli(if (reminders) it.reminder else it.dateTaken).atZone(zone).toLocalDate() }
                     }
                     LazyVerticalGrid(
-                        columns = GridCells.Adaptive(104.dp),
+                        columns = if (dark && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600) GridCells.Fixed(3) else GridCells.Adaptive(104.dp),
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(10.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -140,12 +250,12 @@ fun GalleryScreen(
                     ) {
                         days.forEach { (date, group) ->
                             item(span = { GridItemSpan(maxLineSpan) }) {
-                                val label = when (date) {
+                                val label = if (similar) "Closest visual matches" else when (date) {
                                     today -> "Today"
                                     today.minusDays(1) -> "Yesterday"
                                     else -> date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy"))
                                 }
-                                Text(label, Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.titleMedium,
+                                Text(label, Modifier.padding(vertical = 8.dp), style = if (dark) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold)
                             }
                             items(group, key = { it.id }) { screenshot ->
@@ -153,7 +263,7 @@ fun GalleryScreen(
                                 Card(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .aspectRatio(0.61f)
+                                        .aspectRatio(if (dark) .67f else .61f)
                                         .combinedClickable(
                                             onClick = { if (selecting) toggle(screenshot.id) else onScreenshotClick(screenshot) },
                                             onLongClick = { toggle(screenshot.id) }
@@ -164,7 +274,21 @@ fun GalleryScreen(
                                         containerColor = MaterialTheme.colorScheme.surfaceContainer
                                     )
                                 ) {
-                                    Column {
+                                    if (dark) Box(Modifier.fillMaxSize()) {
+                                        AsyncImage(screenshot.contentUriString, screenshot.displayName,
+                                            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                                            alignment = Alignment.TopCenter)
+                                        if (selecting || screenshot.favorite) {
+                                            val badge = if (selecting) {
+                                                if (checked) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked
+                                            } else Icons.Default.Star
+                                            Icon(badge, if (selecting) "Selected $checked" else "Favorite",
+                                                Modifier.align(Alignment.TopEnd).padding(4.dp)
+                                                    .background(if (selecting) MaterialTheme.colorScheme.primary else Color(0xFFFFDE55),
+                                                        RoundedCornerShape(50)).padding(2.dp).size(17.dp),
+                                                tint = Color.Black)
+                                        }
+                                    } else Column {
                                         AsyncImage(
                                             model = Uri.parse(screenshot.contentUriString),
                                             contentDescription = screenshot.displayName,
@@ -189,6 +313,19 @@ fun GalleryScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun LibraryShortcut(label: String, count: Int, icon: androidx.compose.ui.graphics.vector.ImageVector, click: () -> Unit) {
+    Surface(onClick = click, color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(12.dp)) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+            Text(label, style = MaterialTheme.typography.titleSmall)
+            Text(count.toString(), color = MaterialTheme.colorScheme.secondary)
         }
     }
 }

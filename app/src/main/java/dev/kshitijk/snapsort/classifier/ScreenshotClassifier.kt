@@ -15,12 +15,16 @@ data class ClassificationResult(
     val category: String,
     val tags: List<String>,
     val extractedText: String,
-    val processingState: String
+    val processingState: String,
+    val labels: String = "",
+    val qr: String = "",
+    val digest: String = "",
+    val signature: String = ""
 )
 
 object ScreenshotClassifier {
 
-    const val VERSION = 2
+    const val VERSION = 4
 
     private val recognizer by lazy {
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
@@ -38,7 +42,7 @@ object ScreenshotClassifier {
             if (height > reqHeight || width > reqWidth) {
                 val halfHeight: Int = height / 2
                 val halfWidth: Int = width / 2
-                while (halfHeight / inSampleSize >= reqHeight && halfWidth / inSampleSize >= reqWidth) {
+                while (halfHeight / inSampleSize >= reqHeight || halfWidth / inSampleSize >= reqWidth) {
                     inSampleSize *= 2
                 }
             }
@@ -52,7 +56,6 @@ object ScreenshotClassifier {
                 BitmapFactory.decodeStream(stream, null, decodeOptions)
             }
         } catch (e: Exception) {
-            e.printStackTrace()
             null
         }
     }
@@ -68,12 +71,18 @@ object ScreenshotClassifier {
 
         return try {
             val inputImage = InputImage.fromBitmap(bitmap, 0)
-            val visionText = recognizer.process(inputImage).await()
-            val text = visionText.text
-
-            classifyText(text)
+            val base = recognizer.process(inputImage).await().text
+            val extra = Vision.analyze(context, contentUriString, bitmap, inputImage)
+            val text = (base.lines() + extra.hindi.lines()).filter(String::isNotBlank).distinct().joinToString("\n")
+            val rule = context.getSharedPreferences("rules", Context.MODE_PRIVATE).all.entries
+                .filter { text.contains(it.key, ignoreCase = true) }.maxByOrNull { it.key.length }?.value as? String
+            val result = classifyText(text)
+            result.copy(category = rule ?: result.category,
+                processingState = if (rule == null) result.processingState else ProcessingState.COMPLETED,
+                labels = extra.labels, qr = extra.qr, digest = extra.digest, signature = extra.signature)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
-            e.printStackTrace()
             ClassificationResult(
                 category = Categories.OTHER,
                 tags = emptyList(),
